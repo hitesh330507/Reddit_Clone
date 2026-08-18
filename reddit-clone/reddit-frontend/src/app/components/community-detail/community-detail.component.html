@@ -1,0 +1,377 @@
+<div class="community-layout">
+  <!-- Loading State -->
+  <div *ngIf="isLoading" class="loading-box card">
+    <div class="spinner"></div>
+    <p>Loading community...</p>
+  </div>
+
+  <!-- Error State -->
+  <div *ngIf="errorMessage" class="alert alert-danger">
+    {{ errorMessage }}
+  </div>
+
+  <!-- Join Notice Banner -->
+  <div *ngIf="joinNotice" class="alert alert-info join-alert">
+    <span>ℹ️ {{ joinNotice }}</span>
+    <button type="button" class="close-btn" (click)="joinNotice = null">✕</button>
+  </div>
+
+  <ng-container *ngIf="community">
+    <!-- Community Banner & Header -->
+    <header class="community-banner-card card">
+      <div class="banner-color" [class.private-banner]="community.visibility === 'PRIVATE'"></div>
+      <div class="header-body">
+        <div class="header-avatar" [class.private-avatar]="community.visibility === 'PRIVATE'">
+          {{ community.name.charAt(2) ? community.name.charAt(2).toUpperCase() : 'R' }}
+        </div>
+        <div class="header-details">
+          <div class="title-row">
+            <div class="name-badge-group">
+              <h1 class="community-title">{{ community.name }}</h1>
+              <span *ngIf="community.visibility === 'PRIVATE'" class="badge badge-private">🔒 Private</span>
+              <span *ngIf="community.visibility === 'PUBLIC'" class="badge badge-public">🌐 Public</span>
+              <span *ngIf="isModerator" class="badge badge-mod">🛡️ Moderator</span>
+            </div>
+
+            <div class="header-actions">
+              <!-- Moderator Tools Button -->
+              <button *ngIf="isModerator" (click)="toggleModTools()" class="btn btn-sm btn-outline-mod"
+                [class.active]="showModTools">
+                🛡️ Mod Tools
+                <span *ngIf="(community.pendingRequestCount || pendingRequests.length) > 0" class="pending-badge">
+                  {{ community.pendingRequestCount || pendingRequests.length }}
+                </span>
+              </button>
+
+              <!-- Join / Request / Joined Button -->
+              <ng-container *ngIf="authService.currentUserValue; else guestJoin">
+                <!-- Joined state -->
+                <button *ngIf="isMember" (click)="handleJoinClick()" class="btn btn-sm btn-outline-primary"
+                  title="Click to leave community">
+                  ✓ Joined
+                </button>
+
+                <!-- Pending state -->
+                <button *ngIf="!isMember && hasPendingRequest" (click)="handleJoinClick()"
+                  class="btn btn-sm btn-pending" title="Click to cancel request">
+                  ⏳ Request Pending
+                </button>
+
+                <!-- Not joined & Private -->
+                <button *ngIf="!isMember && !hasPendingRequest && community.visibility === 'PRIVATE'"
+                  (click)="handleJoinClick()" class="btn btn-sm btn-primary">
+                  🔒 Request to Join
+                </button>
+
+                <!-- Not joined & Public -->
+                <button *ngIf="!isMember && !hasPendingRequest && community.visibility !== 'PRIVATE'"
+                  (click)="handleJoinClick()" class="btn btn-sm btn-primary">
+                  Join Community
+                </button>
+              </ng-container>
+
+              <ng-template #guestJoin>
+                <a [routerLink]="['/login']" class="btn btn-primary btn-sm">
+                  Log In to {{ community.visibility === 'PRIVATE' ? 'Request Access' : 'Join' }}
+                </a>
+              </ng-template>
+            </div>
+          </div>
+
+          <p class="community-tagline">{{ community.description }}</p>
+          <div class="meta-row">
+            <span class="meta-item">👥 {{ community.memberCount }} Members</span>
+            <span class="meta-item">🔒 {{ community.visibility }}</span>
+            <span class="meta-item">🎂 Created {{ formatDate(community.createdAt) }}</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Moderator Tools Panel (Collapsible) -->
+    <section *ngIf="isModerator && showModTools" class="mod-tools-panel card">
+      <div class="mod-tools-header">
+        <div class="mod-tools-title-group">
+          <h2 class="mod-tools-title">🛡️ Moderator Controls</h2>
+          <span class="mod-tools-subtitle">Manage community members, appoint or remove moderators, and review join
+            requests</span>
+        </div>
+        <button class="btn btn-xs btn-outline"
+          (click)="activeModTab === 'members' ? loadMembers() : loadPendingRequests()"
+          [disabled]="isLoadingMembers || isLoadingRequests">
+          🔄 Refresh
+        </button>
+      </div>
+
+      <!-- Mod Tools Sub Tabs -->
+      <div class="mod-tabs">
+        <button type="button" class="mod-tab" [class.active]="activeModTab === 'members'"
+          (click)="setModTab('members')">
+          👥 Members & Roles ({{ members.length || community.memberCount }})
+        </button>
+        <button *ngIf="community.visibility === 'PRIVATE'" type="button" class="mod-tab"
+          [class.active]="activeModTab === 'requests'" (click)="setModTab('requests')">
+          ⏳ Pending Requests
+          <span *ngIf="(community.pendingRequestCount || pendingRequests.length) > 0" class="pending-badge-sm">
+            {{ community.pendingRequestCount || pendingRequests.length }}
+          </span>
+        </button>
+      </div>
+
+      <!-- Action Feedback Banner -->
+      <div *ngIf="modActionFeedback" class="alert alert-info mod-alert">
+        <span>ℹ️ {{ modActionFeedback }}</span>
+        <button type="button" class="close-btn" (click)="modActionFeedback = null">✕</button>
+      </div>
+
+      <!-- TAB 1: MEMBERS & ROLES -->
+      <div *ngIf="activeModTab === 'members'" class="mod-tab-content">
+        <div *ngIf="isLoadingMembers" class="mod-loading">
+          <div class="spinner-sm"></div>
+          <span>Loading community members...</span>
+        </div>
+
+        <div *ngIf="!isLoadingMembers && members.length === 0" class="mod-empty">
+          <span class="mod-empty-icon">👥</span>
+          <p>No member records found.</p>
+        </div>
+
+        <div *ngIf="!isLoadingMembers && members.length > 0" class="mod-members-list">
+          <div *ngFor="let m of members" class="mod-member-item">
+            <div class="mod-user-info">
+              <div class="user-avatar-sm" [class.mod-avatar]="m.role === 'MODERATOR'">
+                {{ (m.username || 'U').charAt(0).toUpperCase() }}
+              </div>
+              <div class="user-details">
+                <div class="user-name-role">
+                  <span class="user-name">u/{{ m.username || ('user_' + m.userId) }}</span>
+                  <span *ngIf="m.role === 'MODERATOR'" class="badge badge-mod-pill">🛡️ MODERATOR</span>
+                  <span *ngIf="m.role !== 'MODERATOR'" class="badge badge-member-pill">👤 MEMBER</span>
+                  <span *ngIf="authService.currentUserValue?.id === m.userId" class="badge badge-you">(You)</span>
+                </div>
+                <span class="member-time" *ngIf="m.joinedAt">Joined {{ formatDate(m.joinedAt) }}</span>
+              </div>
+            </div>
+
+            <!-- Mod Actions on Member -->
+            <div class="mod-action-buttons" *ngIf="authService.currentUserValue?.id !== m.userId">
+              <!-- If regular member -> Make Moderator -->
+              <button *ngIf="m.role !== 'MODERATOR'" type="button" class="btn btn-sm btn-outline-mod"
+                (click)="makeModerator(m)" [disabled]="processingMemberUserId === m.userId"
+                title="Promote to community moderator">
+                <span *ngIf="processingMemberUserId !== m.userId">🛡️ Make Mod</span>
+                <span *ngIf="processingMemberUserId === m.userId">Promoting...</span>
+              </button>
+
+              <!-- If moderator -> Remove Mod -->
+              <button *ngIf="m.role === 'MODERATOR'" type="button" class="btn btn-sm btn-outline-warning"
+                (click)="removeModerator(m)" [disabled]="processingMemberUserId === m.userId"
+                title="Demote back to regular member">
+                <span *ngIf="processingMemberUserId !== m.userId">Demote Mod</span>
+                <span *ngIf="processingMemberUserId === m.userId">Demoting...</span>
+              </button>
+
+              <!-- Kick Member -->
+              <button type="button" class="btn btn-sm btn-danger-outline" (click)="kickMember(m)"
+                [disabled]="processingMemberUserId === m.userId" title="Remove user from community">
+                <span *ngIf="processingMemberUserId !== m.userId">🚫 Kick</span>
+                <span *ngIf="processingMemberUserId === m.userId">...</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: PENDING JOIN REQUESTS -->
+      <div *ngIf="activeModTab === 'requests'" class="mod-tab-content">
+        <div *ngIf="isLoadingRequests" class="mod-loading">
+          <div class="spinner-sm"></div>
+          <span>Loading join requests...</span>
+        </div>
+
+        <div *ngIf="!isLoadingRequests && pendingRequests.length === 0" class="mod-empty">
+          <span class="mod-empty-icon">✅</span>
+          <p>No pending join requests for this community.</p>
+        </div>
+
+        <div *ngIf="!isLoadingRequests && pendingRequests.length > 0" class="mod-requests-list">
+          <div *ngFor="let req of pendingRequests" class="mod-request-item">
+            <div class="mod-user-info">
+              <div class="user-avatar-sm">
+                {{ (req.username || 'U').charAt(0).toUpperCase() }}
+              </div>
+              <div class="user-details">
+                <span class="user-name">u/{{ req.username || ('user_' + req.userId) }}</span>
+                <span class="request-time">Requested {{ formatDate(req.createdAt) }}</span>
+              </div>
+            </div>
+
+            <div class="mod-action-buttons">
+              <button class="btn btn-sm btn-success" (click)="approveRequest(req)"
+                [disabled]="processingRequestId === req.id">
+                <span *ngIf="processingRequestId !== req.id">✓ Approve</span>
+                <span *ngIf="processingRequestId === req.id">Approving...</span>
+              </button>
+              <button class="btn btn-sm btn-danger-outline" (click)="rejectRequest(req)"
+                [disabled]="processingRequestId === req.id">
+                <span *ngIf="processingRequestId !== req.id">✕ Reject</span>
+                <span *ngIf="processingRequestId === req.id">...</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Gated Content Layout -->
+    <div class="content-grid">
+      <!-- Accessible State: Posts Column -->
+      <main *ngIf="canAccess" class="posts-column">
+        <!-- Sort bar -->
+        <div class="sort-bar card">
+          <div class="sort-options">
+            <button (click)="setSort('new')" class="sort-btn" [class.active]="sort === 'new'">
+              New
+            </button>
+            <button (click)="setSort('top')" class="sort-btn" [class.active]="sort === 'top'">
+              Top
+            </button>
+          </div>
+
+          <a *ngIf="authService.currentUserValue" [routerLink]="['/posts/create']"
+            [queryParams]="{ communityId: community.id }" class="btn btn-primary btn-sm">
+            + Create Post
+          </a>
+        </div>
+
+        <!-- Empty state -->
+        <div *ngIf="posts.length === 0" class="empty-box card">
+          <p>No posts in {{ community.name }} yet.</p>
+          <a *ngIf="authService.currentUserValue" [routerLink]="['/posts/create']"
+            [queryParams]="{ communityId: community.id }" class="btn btn-primary btn-sm" style="margin-top: 0.75rem;">
+            Create First Post
+          </a>
+        </div>
+
+        <!-- Post Cards -->
+        <div *ngIf="posts.length > 0" class="posts-list">
+          <article *ngFor="let post of posts" class="post-card card">
+            <header class="post-header">
+              <span class="post-author">Posted by u/{{ post.authorUsername || (post.authorId ? 'user_' + post.authorId :
+                'anonymous') }}</span>
+              <span class="dot-separator">•</span>
+              <time class="post-time">{{ formatDate(post.createdAt) }}</time>
+            </header>
+
+            <h2 class="post-title">
+              <a [routerLink]="['/posts', post.id]">{{ post.title }}</a>
+            </h2>
+            <p class="post-body-snippet">{{ post.body }}</p>
+
+            <footer class="post-footer">
+              <div class="score-pill">
+                <button type="button" (click)="onVotePost(post, 1)" [disabled]="!authService.currentUserValue"
+                  class="vote-arrow-btn" [class.active-up]="post.userVote === 1" title="Upvote">
+                  ▲
+                </button>
+                <span class="score-value" [class.score-up]="post.userVote === 1"
+                  [class.score-down]="post.userVote === -1">{{ post.score }}</span>
+                <button type="button" (click)="onVotePost(post, -1)" [disabled]="!authService.currentUserValue"
+                  class="vote-arrow-btn" [class.active-down]="post.userVote === -1" title="Downvote">
+                  ▼
+                </button>
+              </div>
+
+              <a [routerLink]="['/posts', post.id]" class="footer-btn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <span>Comments</span>
+              </a>
+            </footer>
+          </article>
+        </div>
+      </main>
+
+      <!-- Inaccessible State: Private Room Lock Screen -->
+      <main *ngIf="!canAccess" class="private-locked-card card">
+        <div class="lock-icon-container">
+          <span class="big-lock-icon">🔒</span>
+        </div>
+        <h2 class="lock-title">{{ community.name }} is a Private Community</h2>
+        <p class="lock-description">
+          The moderators of this subreddit must approve your join request before you can view posts, comment, vote, or
+          participate in discussions.
+        </p>
+
+        <div class="lock-action-box">
+          <ng-container *ngIf="authService.currentUserValue; else guestLockPrompt">
+            <!-- Pending State -->
+            <div *ngIf="hasPendingRequest" class="pending-state-box">
+              <div class="pending-status-chip">
+                <span class="pulse-dot"></span>
+                <span>Join Request Pending Moderator Approval</span>
+              </div>
+              <p class="pending-hint">
+                Your request has been submitted to the moderators. You will gain access as soon as a moderator approves
+                it.
+              </p>
+              <button class="btn btn-outline btn-sm" (click)="handleJoinClick()">
+                Cancel Request
+              </button>
+            </div>
+
+            <!-- Not Requested State -->
+            <div *ngIf="!hasPendingRequest" class="request-access-box">
+              <button class="btn btn-primary btn-lg" (click)="handleJoinClick()">
+                🔒 Request to Join {{ community.name }}
+              </button>
+              <p class="request-hint">
+                Clicking will notify the community moderators to review your membership.
+              </p>
+            </div>
+          </ng-container>
+
+          <ng-template #guestLockPrompt>
+            <div class="guest-lock-box">
+              <p class="guest-hint">You must be logged in to request access to this private community.</p>
+              <div class="guest-buttons">
+                <a [routerLink]="['/login']" class="btn btn-primary btn-sm">Log In</a>
+                <a [routerLink]="['/register']" class="btn btn-outline btn-sm">Register</a>
+              </div>
+            </div>
+          </ng-template>
+        </div>
+      </main>
+
+      <!-- Rules & About Sidebar -->
+      <aside class="rules-sidebar">
+        <!-- Community About Card -->
+        <div class="card sidebar-card">
+          <h3 class="sidebar-heading">About Community</h3>
+          <p class="sidebar-text">{{ community.description }}</p>
+          <div class="sidebar-divider"></div>
+          <div class="sidebar-stat">
+            <span class="stat-num">{{ community.memberCount }}</span>
+            <span class="stat-lbl">Members</span>
+          </div>
+          <div class="sidebar-stat" style="margin-top: 0.5rem;">
+            <span class="stat-num">{{ community.visibility }}</span>
+            <span class="stat-lbl">Visibility</span>
+          </div>
+        </div>
+
+        <!-- Rules Card -->
+        <div *ngIf="rules.length > 0" class="card sidebar-card">
+          <h3 class="sidebar-heading">📜 Community Rules</h3>
+          <ol class="rules-list">
+            <li *ngFor="let rule of rules" class="rule-item">
+              <div class="rule-title">{{ rule.title }}</div>
+              <div class="rule-desc">{{ rule.description }}</div>
+            </li>
+          </ol>
+        </div>
+      </aside>
+    </div>
+  </ng-container>
+</div>

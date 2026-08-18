@@ -1,0 +1,201 @@
+<div class="search-layout container">
+  <!-- Search Header -->
+  <div class="search-header-card card">
+    <div class="search-header-content">
+      <h1 class="search-title">
+        Results for <span class="search-highlight">"{{ query }}"</span>
+      </h1>
+      <p class="search-meta">
+        Found {{ communities.length }} {{ communities.length === 1 ? 'community' : 'communities' }} and {{ posts.length }} {{ posts.length === 1 ? 'post' : 'posts' }}
+      </p>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="search-tabs">
+      <button
+        type="button"
+        class="search-tab"
+        [class.active]="activeTab === 'all'"
+        (click)="setTab('all')"
+      >
+        All Results
+      </button>
+      <button
+        type="button"
+        class="search-tab"
+        [class.active]="activeTab === 'posts'"
+        (click)="setTab('posts')"
+      >
+        Posts ({{ posts.length }})
+      </button>
+      <button
+        type="button"
+        class="search-tab"
+        [class.active]="activeTab === 'communities'"
+        (click)="setTab('communities')"
+      >
+        Communities ({{ communities.length }})
+      </button>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="isLoading" class="loading-box card">
+    <div class="spinner"></div>
+    <p>Searching Reddit Clone...</p>
+  </div>
+
+  <!-- Content Section -->
+  <div *ngIf="!isLoading">
+    <!-- Empty Search State -->
+    <div *ngIf="communities.length === 0 && posts.length === 0" class="empty-box card">
+      <span class="empty-icon">🔍</span>
+      <h2>No results found for "{{ query }}"</h2>
+      <p class="empty-hint">Try checking for spelling errors or searching with different keywords.</p>
+      <div class="empty-actions">
+        <a routerLink="/" class="btn btn-primary btn-sm">Explore Home Feed</a>
+        <a routerLink="/communities" class="btn btn-outline btn-sm">Browse Communities</a>
+      </div>
+    </div>
+
+    <!-- Communities Section (shown on 'all' and 'communities' tabs) -->
+    <section *ngIf="(activeTab === 'all' || activeTab === 'communities') && communities.length > 0" class="results-section">
+      <div class="section-header" *ngIf="activeTab === 'all'">
+        <h2 class="section-title">Matching Communities</h2>
+        <button class="see-all-btn" (click)="setTab('communities')">
+          See all ({{ communities.length }}) →
+        </button>
+      </div>
+
+      <div class="communities-search-grid">
+        <div *ngFor="let comm of (activeTab === 'all' ? communities.slice(0, 4) : communities)" class="comm-search-card card">
+          <div class="comm-card-header">
+            <div class="comm-avatar" [class.private-avatar]="comm.visibility === 'PRIVATE'">
+              {{ comm.name.charAt(2) ? comm.name.charAt(2).toUpperCase() : 'R' }}
+            </div>
+            <div class="comm-info">
+              <div class="comm-name-row">
+                <a [routerLink]="['/communities', comm.id]" class="comm-name">{{ comm.name }}</a>
+                <span *ngIf="comm.visibility === 'PRIVATE'" class="badge badge-private">🔒 Private</span>
+                <span *ngIf="comm.visibility === 'PUBLIC'" class="badge badge-public">🌐 Public</span>
+              </div>
+              <span class="comm-members">👥 {{ comm.memberCount }} members</span>
+            </div>
+          </div>
+
+          <p class="comm-desc">{{ comm.description || 'No description provided.' }}</p>
+
+          <div class="comm-footer">
+            <a [routerLink]="['/communities', comm.id]" class="btn btn-outline btn-sm">Visit</a>
+
+            <ng-container *ngIf="authService.currentUserValue">
+              <button
+                *ngIf="isJoined(comm.id)"
+                (click)="toggleJoin(comm)"
+                class="btn btn-sm btn-outline-primary"
+              >
+                ✓ Joined
+              </button>
+              <button
+                *ngIf="!isJoined(comm.id) && isPending(comm.id)"
+                (click)="toggleJoin(comm)"
+                class="btn btn-sm btn-pending"
+              >
+                ⏳ Pending
+              </button>
+              <button
+                *ngIf="!isJoined(comm.id) && !isPending(comm.id) && comm.visibility === 'PRIVATE'"
+                (click)="toggleJoin(comm)"
+                class="btn btn-sm btn-primary"
+              >
+                🔒 Request
+              </button>
+              <button
+                *ngIf="!isJoined(comm.id) && !isPending(comm.id) && comm.visibility !== 'PRIVATE'"
+                (click)="toggleJoin(comm)"
+                class="btn btn-sm btn-primary"
+              >
+                Join
+              </button>
+            </ng-container>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Posts Section (shown on 'all' and 'posts' tabs) -->
+    <section *ngIf="(activeTab === 'all' || activeTab === 'posts') && posts.length > 0" class="results-section">
+      <div class="section-header" *ngIf="activeTab === 'all'">
+        <h2 class="section-title">Matching Posts</h2>
+        <button class="see-all-btn" (click)="setTab('posts')">
+          See all ({{ posts.length }}) →
+        </button>
+      </div>
+
+      <div class="posts-list">
+        <article *ngFor="let post of posts" class="post-card card">
+          <header class="post-header">
+            <a [routerLink]="['/communities', post.communityId]" class="post-community-link">
+              {{ formatCommunityName(post.communityName, post.communityId) }}
+            </a>
+            <span class="dot-separator">•</span>
+            <span class="post-author">Posted by u/{{ post.authorUsername || (post.authorId ? 'user_' + post.authorId : 'anonymous') }}</span>
+            <span class="dot-separator">•</span>
+            <time class="post-time">{{ formatDate(post.createdAt) }}</time>
+          </header>
+
+          <h2 class="post-title">
+            <a [routerLink]="['/posts', post.id]">{{ post.title }}</a>
+          </h2>
+          <p class="post-body-snippet">{{ post.body }}</p>
+
+          <footer class="post-footer">
+            <div class="score-pill">
+              <button
+                type="button"
+                (click)="onVotePost(post, 1)"
+                [disabled]="!authService.currentUserValue"
+                class="vote-arrow-btn"
+                [class.active-up]="post.userVote === 1"
+                title="Upvote"
+              >
+                ▲
+              </button>
+              <span class="score-value" [class.score-up]="post.userVote === 1" [class.score-down]="post.userVote === -1">
+                {{ post.score }}
+              </span>
+              <button
+                type="button"
+                (click)="onVotePost(post, -1)"
+                [disabled]="!authService.currentUserValue"
+                class="vote-arrow-btn"
+                [class.active-down]="post.userVote === -1"
+                title="Downvote"
+              >
+                ▼
+              </button>
+            </div>
+
+            <a [routerLink]="['/posts', post.id]" class="footer-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+              </svg>
+              <span>{{ post.commentCount }} Comments</span>
+            </a>
+
+            <!-- Author Delete Button -->
+            <button
+              *ngIf="isPostAuthor(post)"
+              type="button"
+              class="footer-btn footer-btn-danger"
+              (click)="deletePost(post, $event)"
+              title="Delete your post"
+            >
+              🗑️ Delete
+            </button>
+          </footer>
+        </article>
+      </div>
+    </section>
+  </div>
+</div>

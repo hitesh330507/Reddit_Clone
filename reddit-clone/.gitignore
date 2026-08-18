@@ -1,0 +1,40 @@
+# Gradle
+.gradle/
+build/
+out/
+*.gradle.kts.bak
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Java
+*.class
+*.jar
+*.war
+*.nar
+*.zip
+*.tar.gz
+*.rar
+
+# Maven / Gradle
+target/
+.m2/
+.gradle/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Misc
+*.log
+node_modules/
+dist/

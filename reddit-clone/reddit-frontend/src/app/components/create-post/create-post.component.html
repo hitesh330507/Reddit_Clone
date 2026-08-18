@@ -1,0 +1,105 @@
+<div class="create-post-layout">
+  <main class="create-main">
+    <div class="card create-card">
+      <h1 class="page-title">Create a Post</h1>
+
+      <!-- Error Alert -->
+      <div *ngIf="errorMessage" class="alert alert-danger">
+        {{ errorMessage }}
+      </div>
+
+      <form [formGroup]="postForm" (ngSubmit)="onSubmit()">
+        <!-- Community Selector Dropdown -->
+        <div class="form-group">
+          <label class="form-label" for="communityId">Choose a Community</label>
+          <select
+            id="communityId"
+            formControlName="communityId"
+            class="form-control"
+            [class.is-invalid]="f['communityId'].touched && f['communityId'].invalid"
+          >
+            <option value="" disabled>Select community</option>
+            <option *ngFor="let comm of communities" [value]="comm.id">
+              {{ comm.name }} ({{ comm.visibility === 'PRIVATE' ? '🔒 Private' : '🌐 Public' }}, {{ comm.memberCount }} members)
+            </option>
+          </select>
+          <div *ngIf="f['communityId'].touched && f['communityId'].errors?.['required']" class="error-feedback">
+            Please choose a community to post in.
+          </div>
+        </div>
+
+        <!-- Post Type Tabs (Visual) -->
+        <div class="post-tabs">
+          <button type="button" class="post-tab active">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="17" y1="10" x2="3" y2="10"/>
+              <line x1="21" y1="6" x2="3" y2="6"/>
+              <line x1="21" y1="14" x2="3" y2="14"/>
+              <line x1="17" y1="18" x2="3" y2="18"/>
+            </svg>
+            Post
+          </button>
+        </div>
+
+        <!-- Title -->
+        <div class="form-group">
+          <label class="form-label" for="title">Title</label>
+          <input
+            id="title"
+            type="text"
+            formControlName="title"
+            class="form-control"
+            placeholder="An interesting title..."
+            maxlength="300"
+            [class.is-invalid]="f['title'].touched && f['title'].invalid"
+          />
+          <div *ngIf="f['title'].touched && f['title'].errors?.['required']" class="error-feedback">
+            Title is required.
+          </div>
+        </div>
+
+        <!-- Body -->
+        <div class="form-group">
+          <label class="form-label" for="body">Text Content</label>
+          <textarea
+            id="body"
+            formControlName="body"
+            class="form-control"
+            placeholder="Text (optional or required based on discussion)..."
+            rows="6"
+            [class.is-invalid]="f['body'].touched && f['body'].invalid"
+          ></textarea>
+          <div *ngIf="f['body'].touched && f['body'].errors?.['required']" class="error-feedback">
+            Post body is required.
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="create-actions">
+          <a routerLink="/" class="btn btn-outline btn-sm">Cancel</a>
+          <button
+            type="submit"
+            [disabled]="isLoading || postForm.invalid"
+            class="btn btn-primary btn-sm"
+          >
+            <span *ngIf="!isLoading">Publish Post</span>
+            <span *ngIf="isLoading">Publishing...</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <aside class="create-sidebar">
+    <div class="card sidebar-card">
+      <h3 class="sidebar-heading">Posting to Reddit Clone</h3>
+      <ol class="rules-list">
+        <li>1. Remember the human</li>
+        <li>2. Behave like you would in real life</li>
+        <li>3. Look for the original source of content</li>
+        <li>4. Search for duplicates before posting</li>
+        <li>5. Read community rules before submitting</li>
+      </ol>
+    </div>
+  </aside>
+</div>

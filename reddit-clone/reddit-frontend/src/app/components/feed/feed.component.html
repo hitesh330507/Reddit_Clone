@@ -1,0 +1,194 @@
+<div class="feed-layout">
+  <!-- Main Feed Column -->
+  <main class="feed-main">
+    <!-- Sort & Filter Bar -->
+    <div class="sort-bar card">
+      <div class="sort-options">
+        <button
+          (click)="setSort('new')"
+          class="sort-btn"
+          [class.active]="sort === 'new'"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+          New
+        </button>
+
+        <button
+          (click)="setSort('top')"
+          class="sort-btn"
+          [class.active]="sort === 'top'"
+        >
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          Top
+        </button>
+      </div>
+
+      <a routerLink="/posts/create" class="btn btn-primary btn-sm">
+        + Create Post
+      </a>
+    </div>
+
+    <!-- Error Alert -->
+    <div *ngIf="errorMessage" class="alert alert-danger">
+      {{ errorMessage }}
+    </div>
+
+    <!-- Loading State -->
+    <div *ngIf="isLoading" class="loading-state card">
+      <div class="spinner"></div>
+      <p>Loading posts...</p>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="!isLoading && posts.length === 0" class="empty-state card">
+      <div class="empty-icon">📭</div>
+      <h3>Your feed is quiet</h3>
+      <p>
+        <span *ngIf="authService.currentUserValue">Join communities or create your first post to populate your feed!</span>
+        <span *ngIf="!authService.currentUserValue">Log in and join communities to see posts here.</span>
+      </p>
+      <div class="empty-actions">
+        <a routerLink="/communities" class="btn btn-primary btn-sm">Discover Communities</a>
+        <a *ngIf="authService.currentUserValue" routerLink="/posts/create" class="btn btn-outline btn-sm">Create Post</a>
+      </div>
+    </div>
+
+    <!-- Posts Feed List -->
+    <div *ngIf="!isLoading && posts.length > 0" class="posts-list">
+      <article *ngFor="let post of posts" class="post-card card">
+        <!-- Post Header -->
+        <header class="post-header">
+          <a [routerLink]="['/communities', post.communityId]" class="community-tag">
+            {{ formatCommunityName(post.communityName, post.communityId) }}
+          </a>
+          <span class="dot-separator">•</span>
+          <span class="post-author">Posted by u/{{ post.authorUsername || (post.authorId ? 'user_' + post.authorId : 'anonymous') }}</span>
+          <span class="dot-separator">•</span>
+          <time class="post-time">{{ formatDate(post.createdAt) }}</time>
+        </header>
+
+        <!-- Post Title & Content -->
+        <h2 class="post-title">
+          <a [routerLink]="['/posts', post.id]">{{ post.title }}</a>
+        </h2>
+        <p class="post-body-snippet">
+          {{ post.body }}
+        </p>
+
+        <!-- Post Footer Actions -->
+        <footer class="post-footer">
+          <div class="score-pill">
+            <button
+              type="button"
+              (click)="onVotePost(post, 1)"
+              [disabled]="!authService.currentUserValue"
+              class="vote-arrow-btn"
+              [class.active-up]="post.userVote === 1"
+              title="Upvote"
+            >
+              ▲
+            </button>
+            <span class="score-value" [class.score-up]="post.userVote === 1" [class.score-down]="post.userVote === -1">{{ post.score }}</span>
+            <button
+              type="button"
+              (click)="onVotePost(post, -1)"
+              [disabled]="!authService.currentUserValue"
+              class="vote-arrow-btn"
+              [class.active-down]="post.userVote === -1"
+              title="Downvote"
+            >
+              ▼
+            </button>
+          </div>
+
+          <a [routerLink]="['/posts', post.id]" class="footer-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span>Comments</span>
+          </a>
+
+          <a [routerLink]="['/posts', post.id]" class="footer-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="18" cy="5" r="3"/>
+              <circle cx="6" cy="12" r="3"/>
+              <circle cx="18" cy="19" r="3"/>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+            </svg>
+            <span>Share</span>
+          </a>
+
+          <!-- Author Delete Button -->
+          <button
+            *ngIf="isPostAuthor(post)"
+            type="button"
+            class="footer-btn footer-btn-danger"
+            (click)="deletePost(post, $event)"
+            title="Delete your post"
+          >
+            🗑️ Delete
+          </button>
+        </footer>
+      </article>
+    </div>
+
+    <!-- Pagination Controls -->
+    <div *ngIf="!isLoading && posts.length > 0 && totalPages > 1" class="pagination-bar card">
+      <button
+        (click)="prevPage()"
+        [disabled]="page === 0"
+        class="btn btn-outline btn-sm"
+      >
+        ← Previous
+      </button>
+
+      <span class="page-indicator">
+        Page {{ page + 1 }} of {{ totalPages }}
+      </span>
+
+      <button
+        (click)="nextPage()"
+        [disabled]="isLastPage"
+        class="btn btn-outline btn-sm"
+      >
+        Next →
+      </button>
+    </div>
+  </main>
+
+  <!-- Sidebar Column -->
+  <aside class="feed-sidebar">
+    <!-- Home / Community Info Card -->
+    <div class="card sidebar-card">
+      <div class="sidebar-banner"></div>
+      <div class="sidebar-content">
+        <h3 class="sidebar-title">Reddit Clone</h3>
+        <p class="sidebar-desc">
+          Your personal Reddit frontpage. Discover communities, share interesting articles, and join the conversation.
+        </p>
+
+        <div class="sidebar-actions">
+          <a routerLink="/posts/create" class="btn btn-primary btn-block">Create Post</a>
+          <a routerLink="/communities/create" class="btn btn-outline btn-block">Create Community</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Community Discovery Mini Card -->
+    <div class="card sidebar-card">
+      <div class="sidebar-content">
+        <h4 class="sidebar-subtitle">Trending Communities</h4>
+        <p class="sidebar-desc">Explore active discussion spaces:</p>
+        <a routerLink="/communities" class="link-primary sidebar-link">
+          Browse All Communities →
+        </a>
+      </div>
+    </div>
+  </aside>
+</div>

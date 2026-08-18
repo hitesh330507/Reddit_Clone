@@ -1,0 +1,164 @@
+<div class="container">
+  <!-- Header Bar -->
+  <div class="community-header-bar card">
+    <div>
+      <h1 class="page-title">Explore Communities</h1>
+      <p class="page-subtitle">Discover active topics, public discussions, and private interest rooms.</p>
+    </div>
+    <a *ngIf="authService.currentUserValue" routerLink="/communities/create" class="btn btn-primary btn-sm">
+      + Create Community
+    </a>
+  </div>
+
+  <!-- Search & Filter Controls -->
+  <div class="filter-controls-bar card">
+    <div class="filter-tabs">
+      <button
+        type="button"
+        class="filter-tab"
+        [class.active]="currentFilter === 'ALL'"
+        (click)="setFilter('ALL')"
+      >
+        All ({{ totalElements }})
+      </button>
+      <button
+        type="button"
+        class="filter-tab"
+        [class.active]="currentFilter === 'PUBLIC'"
+        (click)="setFilter('PUBLIC')"
+      >
+        🌐 Public
+      </button>
+      <button
+        type="button"
+        class="filter-tab"
+        [class.active]="currentFilter === 'PRIVATE'"
+        (click)="setFilter('PRIVATE')"
+      >
+        🔒 Private
+      </button>
+    </div>
+
+    <div class="search-input-group">
+      <span class="search-icon">🔍</span>
+      <input
+        type="text"
+        [(ngModel)]="searchQuery"
+        (ngModelChange)="onSearchChange()"
+        placeholder="Filter by name or description..."
+        class="search-field"
+      />
+      <button *ngIf="searchQuery" class="clear-search-btn" (click)="searchQuery = ''">✕</button>
+    </div>
+  </div>
+
+  <!-- Error Alert -->
+  <div *ngIf="errorMessage" class="alert alert-danger">
+    {{ errorMessage }}
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="isLoading" class="loading-box card">
+    <div class="spinner"></div>
+    <p>Loading communities...</p>
+  </div>
+
+  <!-- Communities Grid -->
+  <div *ngIf="!isLoading && displayedCommunities.length > 0" class="communities-grid">
+    <div *ngFor="let comm of displayedCommunities" class="community-card card" [class.private-card]="comm.visibility === 'PRIVATE'">
+      <div class="community-card-top">
+        <div class="community-avatar" [class.private-avatar]="comm.visibility === 'PRIVATE'">
+          {{ comm.name.charAt(2) ? comm.name.charAt(2).toUpperCase() : 'R' }}
+        </div>
+        <div class="community-info">
+          <div class="name-badge-row">
+            <h2 class="community-name">
+              <a [routerLink]="['/communities', comm.id]">{{ comm.name }}</a>
+            </h2>
+            <span *ngIf="comm.visibility === 'PRIVATE'" class="badge-mini badge-private">🔒 Private</span>
+            <span *ngIf="comm.visibility === 'PUBLIC'" class="badge-mini badge-public">🌐 Public</span>
+          </div>
+          <span class="member-count">👥 {{ comm.memberCount }} members</span>
+        </div>
+      </div>
+
+      <p class="community-desc">
+        {{ comm.description || 'No description provided.' }}
+      </p>
+
+      <div class="community-card-footer">
+        <a [routerLink]="['/communities', comm.id]" class="btn btn-outline btn-sm">
+          Visit
+        </a>
+
+        <ng-container *ngIf="authService.currentUserValue; else guestJoin">
+          <!-- Joined -->
+          <button
+            *ngIf="isJoined(comm.id)"
+            (click)="toggleJoin(comm)"
+            class="btn btn-sm btn-outline-primary"
+            title="Click to leave community"
+          >
+            ✓ Joined
+          </button>
+
+          <!-- Pending Request -->
+          <button
+            *ngIf="!isJoined(comm.id) && isPending(comm.id)"
+            (click)="toggleJoin(comm)"
+            class="btn btn-sm btn-pending"
+            title="Click to cancel pending join request"
+          >
+            ⏳ Request Pending
+          </button>
+
+          <!-- Request to join private -->
+          <button
+            *ngIf="!isJoined(comm.id) && !isPending(comm.id) && comm.visibility === 'PRIVATE'"
+            (click)="toggleJoin(comm)"
+            class="btn btn-sm btn-primary"
+          >
+            🔒 Request to Join
+          </button>
+
+          <!-- Join public -->
+          <button
+            *ngIf="!isJoined(comm.id) && !isPending(comm.id) && comm.visibility !== 'PRIVATE'"
+            (click)="toggleJoin(comm)"
+            class="btn btn-sm btn-primary"
+          >
+            Join
+          </button>
+        </ng-container>
+
+        <ng-template #guestJoin>
+          <a [routerLink]="['/login']" class="btn btn-sm btn-outline">
+            {{ comm.visibility === 'PRIVATE' ? '🔒 Request' : 'Join' }}
+          </a>
+        </ng-template>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pagination Controls -->
+  <div *ngIf="!isLoading && totalPages > 1" class="pagination-bar card">
+    <button class="btn btn-sm btn-outline" (click)="prevPage()" [disabled]="page === 0">
+      ← Previous
+    </button>
+    <span class="page-indicator">Page {{ page + 1 }} of {{ totalPages }}</span>
+    <button class="btn btn-sm btn-outline" (click)="nextPage()" [disabled]="isLastPage || page + 1 >= totalPages">
+      Next →
+    </button>
+  </div>
+
+  <!-- Empty State -->
+  <div *ngIf="!isLoading && displayedCommunities.length === 0" class="empty-box card">
+    <span style="font-size: 2.5rem; margin-bottom: 0.5rem;">🔍</span>
+    <p *ngIf="searchQuery">No communities matching "{{ searchQuery }}".</p>
+    <p *ngIf="!searchQuery && currentFilter === 'PRIVATE'">No private communities found.</p>
+    <p *ngIf="!searchQuery && currentFilter !== 'PRIVATE'">No communities found.</p>
+    <a routerLink="/communities/create" class="btn btn-primary btn-sm" style="margin-top: 1rem;">
+      Create Community
+    </a>
+  </div>
+</div>

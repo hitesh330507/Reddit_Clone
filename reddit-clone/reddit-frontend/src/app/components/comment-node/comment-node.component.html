@@ -1,0 +1,184 @@
+<div class="comment-thread" [class.highlight]="isHighlight">
+  <!-- Left Vertical Thread Line -->
+  <div class="thread-line-container" (click)="toggleReplies()">
+    <div class="thread-line"></div>
+  </div>
+
+  <div class="comment-content-wrapper">
+    <!-- Header: Author & Timestamp -->
+    <div class="comment-header">
+      <ng-container *ngIf="!comment.deleted">
+        <span class="author-name">u/{{ comment.authorUsername || (comment.authorId ? 'user_' + comment.authorId : 'anonymous') }}</span>
+      </ng-container>
+      <ng-container *ngIf="comment.deleted">
+        <span class="deleted-author">[deleted]</span>
+      </ng-container>
+
+      <span class="dot-sep">•</span>
+      <time class="comment-time">{{ formatDate(comment.createdAt) }}</time>
+    </div>
+
+    <!-- Error Alert -->
+    <div *ngIf="errorMessage" class="alert alert-danger error-mini">
+      {{ errorMessage }}
+    </div>
+
+    <!-- Body or Edit Form -->
+    <div *ngIf="!isEditing" class="comment-body" [class.deleted-text]="comment.deleted">
+      <p>{{ comment.content || '[deleted]' }}</p>
+    </div>
+
+    <!-- Inline Edit Form -->
+    <div *ngIf="isEditing" class="inline-edit-box">
+      <form [formGroup]="editForm" (ngSubmit)="submitEdit()">
+        <textarea
+          formControlName="content"
+          class="form-control edit-textarea"
+          rows="3"
+        ></textarea>
+        <div class="inline-form-actions">
+          <button type="button" (click)="cancelEdit()" class="btn btn-outline btn-sm">Cancel</button>
+          <button
+            type="submit"
+            [disabled]="isSubmittingEdit || editForm.invalid"
+            class="btn btn-primary btn-sm"
+          >
+            Save Edit
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Footer Actions (Vote, Reply, Edit, Delete, Deep-Link) -->
+    <div class="comment-actions">
+      <!-- Vote Pill -->
+      <div class="vote-group">
+        <button
+          type="button"
+          (click)="onVote(1)"
+          [disabled]="!authService.currentUserValue || comment.deleted"
+          class="vote-btn"
+          [class.active-up]="comment.userVote === 1"
+          title="Upvote"
+        >
+          ▲
+        </button>
+        <span class="score-label" [class.score-up]="comment.userVote === 1" [class.score-down]="comment.userVote === -1">{{ comment.score }}</span>
+        <button
+          type="button"
+          (click)="onVote(-1)"
+          [disabled]="!authService.currentUserValue || comment.deleted"
+          class="vote-btn"
+          [class.active-down]="comment.userVote === -1"
+          title="Downvote"
+        >
+          ▼
+        </button>
+      </div>
+
+      <!-- Reply Action Button -->
+      <button
+        *ngIf="authService.currentUserValue && !comment.deleted"
+        type="button"
+        (click)="toggleReplyForm()"
+        class="action-btn"
+      >
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        Reply
+      </button>
+
+      <!-- Edit Action (Author Only) -->
+      <button
+        *ngIf="isAuthor && !comment.deleted && !isEditing"
+        type="button"
+        (click)="startEdit()"
+        class="action-btn"
+      >
+        Edit
+      </button>
+
+      <!-- Delete Action (Author Only) -->
+      <button
+        *ngIf="isAuthor && !comment.deleted"
+        type="button"
+        (click)="onDelete()"
+        class="action-btn danger-action"
+      >
+        Delete
+      </button>
+
+      <!-- Deep-Link Permalink -->
+      <a
+        [routerLink]="['/posts', postId, 'comments', comment.id]"
+        class="action-btn permalink"
+        title="View comment thread and ancestors"
+      >
+        Permalink
+      </a>
+    </div>
+
+    <!-- Inline Reply Box -->
+    <div *ngIf="showReplyForm" class="inline-reply-box">
+      <form [formGroup]="replyForm" (ngSubmit)="submitReply()">
+        <textarea
+          formControlName="content"
+          class="form-control reply-textarea"
+          placeholder="Write your reply..."
+          rows="3"
+        ></textarea>
+        <div class="inline-form-actions">
+          <button type="button" (click)="toggleReplyForm()" class="btn btn-outline btn-sm">Cancel</button>
+          <button
+            type="submit"
+            [disabled]="isSubmittingReply || replyForm.invalid"
+            class="btn btn-primary btn-sm"
+          >
+            <span *ngIf="!isSubmittingReply">Post Reply</span>
+            <span *ngIf="isSubmittingReply">Posting...</span>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Lazy Reply Loading Control -->
+    <div *ngIf="comment.replyCount > 0" class="replies-toggle-bar">
+      <button
+        type="button"
+        (click)="toggleReplies()"
+        class="toggle-replies-btn"
+      >
+        <span *ngIf="!isExpanded">💬 View {{ comment.replyCount }} {{ comment.replyCount === 1 ? 'reply' : 'replies' }}</span>
+        <span *ngIf="isExpanded">▲ Hide replies</span>
+      </button>
+    </div>
+
+    <!-- Loading Spinner for Lazy Replies -->
+    <div *ngIf="isLoadingReplies" class="replies-loading">
+      <div class="mini-spinner"></div>
+      <span>Loading replies...</span>
+    </div>
+
+    <!-- Recursive Children Tree (Arbitrary Depth) -->
+    <div *ngIf="isExpanded && replies.length > 0" class="child-replies-list">
+      <app-comment-node
+        *ngFor="let child of replies"
+        [comment]="child"
+        [postId]="postId"
+      ></app-comment-node>
+
+      <!-- Branch Pagination -->
+      <div *ngIf="hasMoreReplies" class="load-more-branch">
+        <button
+          type="button"
+          (click)="loadMoreReplies()"
+          [disabled]="isLoadingReplies"
+          class="btn btn-outline btn-sm"
+        >
+          Load more replies →
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

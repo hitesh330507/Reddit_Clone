@@ -1,0 +1,184 @@
+<div class="post-layout">
+  <!-- Loading State -->
+  <div *ngIf="isLoading" class="loading-box card">
+    <div class="spinner"></div>
+    <p>Loading post...</p>
+  </div>
+
+  <!-- Error Alert -->
+  <div *ngIf="errorMessage" class="alert alert-danger">
+    {{ errorMessage }}
+  </div>
+
+  <ng-container *ngIf="post">
+    <!-- Main Post Column -->
+    <main class="post-main-col">
+      <article class="post-article card">
+        <!-- Post Header -->
+        <header class="post-header">
+          <a [routerLink]="['/communities', post.communityId]" class="community-tag">
+            {{ formatCommunityName(post.communityName, post.communityId) }}
+          </a>
+          <span class="dot-separator">•</span>
+          <span class="post-author">Posted by u/{{ post.authorUsername || (post.authorId ? 'user_' + post.authorId :
+            'anonymous') }}</span>
+          <span class="dot-separator">•</span>
+          <time class="post-time">{{ formatDate(post.createdAt) }}</time>
+        </header>
+
+        <!-- Post Title & Body -->
+        <h1 class="post-title">{{ post.title }}</h1>
+
+        <div class="post-body">
+          <p>{{ post.body }}</p>
+        </div>
+
+        <!-- Post Footer -->
+        <footer class="post-footer">
+          <div class="score-pill">
+            <button type="button" (click)="onVotePost(1)" [disabled]="!authService.currentUserValue"
+              class="vote-arrow-btn" [class.active-up]="userVote === 1" title="Upvote">
+              ▲
+            </button>
+            <span class="score-value" [class.score-up]="userVote === 1" [class.score-down]="userVote === -1">{{
+              post.score }}</span>
+            <button type="button" (click)="onVotePost(-1)" [disabled]="!authService.currentUserValue"
+              class="vote-arrow-btn" [class.active-down]="userVote === -1" title="Downvote">
+              ▼
+            </button>
+          </div>
+
+          <div class="footer-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+            <span>{{ post.commentCount }} Comments</span>
+          </div>
+        </footer>
+      </article>
+
+      <!-- Comments Section -->
+      <section class="comments-section card">
+        <!-- Deep Link Ancestor Breadcrumbs -->
+        <div *ngIf="targetCommentId && targetCommentDetail" class="deeplink-banner">
+          <div class="deeplink-header">
+            <span class="deeplink-title">🔍 Viewing single comment thread</span>
+            <a [routerLink]="['/posts', postId]" class="btn btn-outline btn-sm">
+              ← View All Comments
+            </a>
+          </div>
+
+          <div *ngIf="ancestors.length > 0" class="ancestor-trail">
+            <span class="trail-label">Ancestors (Depth {{ targetCommentDetail.totalDepth }}):</span>
+            <div *ngFor="let anc of ancestors" class="ancestor-item">
+              <span class="anc-depth">Level {{ anc.depth }}:</span>
+              <span class="anc-snippet">"{{ anc.contentSnippet }}"</span>
+              <span class="anc-author">— u/user_{{ anc.authorId }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-Level Comment Creation Box -->
+        <div *ngIf="!targetCommentId" class="comment-box-wrapper">
+          <ng-container *ngIf="authService.currentUserValue as user; else loginToComment">
+            <div class="comment-as-label">
+              Comment as <span class="user-highlight">u/{{ user.username }}</span>
+            </div>
+
+            <div *ngIf="commentError" class="alert alert-danger error-mini">
+              {{ commentError }}
+            </div>
+
+            <form [formGroup]="commentForm" (ngSubmit)="submitTopLevelComment()">
+              <textarea formControlName="content" class="form-control comment-input"
+                placeholder="What are your thoughts?" rows="4"></textarea>
+
+              <div class="comment-submit-bar">
+                <button type="submit" [disabled]="isSubmittingComment || commentForm.invalid"
+                  class="btn btn-primary btn-sm">
+                  <span *ngIf="!isSubmittingComment">Comment</span>
+                  <span *ngIf="isSubmittingComment">Posting...</span>
+                </button>
+              </div>
+            </form>
+          </ng-container>
+
+          <ng-template #loginToComment>
+            <div class="login-prompt card">
+              <p>Log in or sign up to leave a comment</p>
+              <div class="prompt-btns">
+                <a routerLink="/login" class="btn btn-outline btn-sm">Log In</a>
+                <a routerLink="/register" class="btn btn-primary btn-sm">Sign Up</a>
+              </div>
+            </div>
+          </ng-template>
+        </div>
+
+        <!-- Sort Control for Comments -->
+        <div *ngIf="!targetCommentId && topLevelComments.length > 0" class="comments-sort-bar">
+          <span class="comments-count">{{ post.commentCount }} Comments</span>
+          <div class="sort-pills">
+            <button (click)="setSort('top')" class="sort-pill" [class.active]="sort === 'top'">
+              Top
+            </button>
+            <button (click)="setSort('new')" class="sort-pill" [class.active]="sort === 'new'">
+              New
+            </button>
+          </div>
+        </div>
+
+        <!-- Comments Tree List -->
+        <div *ngIf="topLevelComments.length > 0" class="comments-tree">
+          <app-comment-node *ngFor="let comment of topLevelComments" [comment]="comment" [postId]="postId"
+            [isHighlight]="comment.id === targetCommentId"></app-comment-node>
+        </div>
+
+        <!-- Load More Top-Level Comments -->
+        <div *ngIf="hasMoreComments && !targetCommentId" class="load-more-comments">
+          <button type="button" (click)="loadMoreTopLevelComments()" [disabled]="isLoadingComments"
+            class="btn btn-outline btn-block btn-sm">
+            <span *ngIf="!isLoadingComments">Load more comments</span>
+            <span *ngIf="isLoadingComments">Loading...</span>
+          </button>
+        </div>
+
+        <!-- Empty Comments State -->
+        <div *ngIf="!isLoadingComments && topLevelComments.length === 0" class="empty-comments">
+          <p>No comments yet. Be the first to start the conversation!</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Sidebar -->
+    <aside class="post-sidebar">
+      <div *ngIf="community" class="card sidebar-card">
+        <div class="sidebar-header">
+          <div class="comm-avatar">
+            {{ community.name.charAt(2) ? community.name.charAt(2).toUpperCase() : 'R' }}
+          </div>
+          <div>
+            <h3 class="sidebar-title">
+              <a [routerLink]="['/communities', community.id]">{{ community.name }}</a>
+            </h3>
+            <span class="stat-lbl">{{ community.memberCount }} members</span>
+          </div>
+        </div>
+
+        <p class="sidebar-desc">{{ community.description }}</p>
+
+        <a [routerLink]="['/communities', community.id]" class="btn btn-outline btn-block btn-sm">
+          View Community
+        </a>
+      </div>
+
+      <div class="card sidebar-card">
+        <h4 class="sidebar-heading">Discussion Guidelines</h4>
+        <ul class="rules-mini">
+          <li>• Keep replies constructive and respectful</li>
+          <li>• Support points with evidence/references</li>
+          <li>• Markdown text formatting is supported</li>
+        </ul>
+      </div>
+    </aside>
+  </ng-container>
+</div>

@@ -1,0 +1,101 @@
+<div class="container">
+  <div class="create-community-card card">
+    <h1 class="page-title">Create a Community</h1>
+    <p class="page-subtitle">Build a home for your discussions, topics, or interests.</p>
+
+    <!-- Error Alert -->
+    <div *ngIf="errorMessage" class="alert alert-danger">
+      {{ errorMessage }}
+    </div>
+
+    <form [formGroup]="communityForm" (ngSubmit)="onSubmit()">
+      <!-- Community Name -->
+      <div class="form-group">
+        <label class="form-label" for="name">Name</label>
+        <div class="input-prefix-group">
+          <span class="prefix">r/</span>
+          <input
+            id="name"
+            type="text"
+            formControlName="name"
+            class="form-control prefixed-control"
+            placeholder="community_name"
+            maxlength="25"
+            [class.is-invalid]="f['name'].touched && f['name'].invalid"
+          />
+        </div>
+        <div *ngIf="f['name'].touched && f['name'].errors?.['required']" class="error-feedback">
+          Community name is required.
+        </div>
+        <div *ngIf="f['name'].touched && f['name'].errors?.['minlength']" class="error-feedback">
+          Name must be at least 3 characters.
+        </div>
+        <p class="field-hint">Community names cannot be changed later.</p>
+      </div>
+
+      <!-- Description -->
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <textarea
+          id="description"
+          formControlName="description"
+          class="form-control"
+          placeholder="Tell people what your community is about..."
+          rows="3"
+          maxlength="500"
+          [class.is-invalid]="f['description'].touched && f['description'].invalid"
+        ></textarea>
+        <div *ngIf="f['description'].touched && f['description'].errors?.['required']" class="error-feedback">
+          Description is required.
+        </div>
+      </div>
+
+      <!-- Community Type / Visibility -->
+      <div class="form-group">
+        <label class="form-label">Community Type</label>
+        <div class="community-type-options">
+          <!-- Public Option -->
+          <div
+            class="type-option-card"
+            [class.selected]="communityForm.value.visibility === 'PUBLIC'"
+            (click)="setVisibility('PUBLIC')"
+          >
+            <div class="type-header">
+              <span class="type-icon">🌐</span>
+              <span class="type-title">Public</span>
+              <span class="type-badge" *ngIf="communityForm.value.visibility === 'PUBLIC'">Selected</span>
+            </div>
+            <p class="type-desc">Anyone can view, post, and comment in this community. Anyone can join freely.</p>
+          </div>
+
+          <!-- Private Option -->
+          <div
+            class="type-option-card"
+            [class.selected]="communityForm.value.visibility === 'PRIVATE'"
+            (click)="setVisibility('PRIVATE')"
+          >
+            <div class="type-header">
+              <span class="type-icon">🔒</span>
+              <span class="type-title">Private</span>
+              <span class="type-badge" *ngIf="communityForm.value.visibility === 'PRIVATE'">Selected</span>
+            </div>
+            <p class="type-desc">Only approved members can view posts and participate. Users must request to join, and moderators must approve.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="form-actions">
+        <a routerLink="/communities" class="btn btn-outline btn-sm">Cancel</a>
+        <button
+          type="submit"
+          [disabled]="isLoading || communityForm.invalid"
+          class="btn btn-primary btn-sm"
+        >
+          <span *ngIf="!isLoading">Create Community</span>
+          <span *ngIf="isLoading">Creating...</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

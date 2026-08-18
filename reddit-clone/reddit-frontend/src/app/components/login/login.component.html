@@ -1,0 +1,67 @@
+<div class="auth-container">
+  <div class="auth-card card">
+    <div class="auth-header">
+      <div class="auth-icon">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="white">
+          <circle cx="12" cy="12" r="10" fill="#FF4500"/>
+          <circle cx="9" cy="11" r="1.5" fill="white"/>
+          <circle cx="15" cy="11" r="1.5" fill="white"/>
+          <path d="M8 15c1.5 1.5 6.5 1.5 8 0" stroke="white" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        </svg>
+      </div>
+      <h2 class="auth-title">Log in to Reddit Clone</h2>
+      <p class="auth-subtitle">Welcome back! Please enter your details.</p>
+    </div>
+
+    <!-- Error Alert -->
+    <div *ngIf="errorMessage" class="alert alert-danger">
+      {{ errorMessage }}
+    </div>
+
+    <!-- Login Form -->
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
+      <!-- Username -->
+      <div class="form-group">
+        <label class="form-label" for="username">Username</label>
+        <input
+          id="username"
+          type="text"
+          formControlName="username"
+          class="form-control"
+          placeholder="Your username"
+          [class.is-invalid]="f['username'].touched && f['username'].invalid"
+        />
+        <div *ngIf="f['username'].touched && f['username'].errors?.['required']" class="error-feedback">
+          Username is required.
+        </div>
+      </div>
+
+      <!-- Password -->
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          formControlName="password"
+          class="form-control"
+          placeholder="Your password"
+          [class.is-invalid]="f['password'].touched && f['password'].invalid"
+        />
+        <div *ngIf="f['password'].touched && f['password'].errors?.['required']" class="error-feedback">
+          Password is required.
+        </div>
+      </div>
+
+      <!-- Submit Button -->
+      <button type="submit" [disabled]="isLoading || loginForm.invalid" class="btn btn-primary btn-block">
+        <span *ngIf="!isLoading">Log In</span>
+        <span *ngIf="isLoading">Logging in...</span>
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      <span>New to Reddit Clone?</span>
+      <a routerLink="/register" class="link-primary">Sign Up</a>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,102 @@
+server:
+  port: ${GATEWAY_PORT:8080}
+
+spring:
+  application:
+    name: reddit-clone-gateway
+  cloud:
+    gateway:
+      routes:
+        - id: auth-service
+          uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/auth/**
+          filters:
+            - RewritePath=/api/v1(?<segment>/?.*), $\{segment}
+        - id: post-service-community-posts
+          uri: ${POST_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/communities/{communityId}/posts/**, /api/v1/communities/{communityId}/posts
+          filters:
+            - RewritePath=/api/v1(?<segment>/?.*), $\{segment}
+        - id: community-service
+          uri: ${COMMUNITY_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/v1/communities/**
+          filters:
+            - RewritePath=/api/v1(?<segment>/?.*), $\{segment}
+        - id: comment-service-post-comments
+          uri: ${COMMENT_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/v1/posts/{postId}/comments, /api/v1/posts/{postId}/comments/**
+          filters:
+            - RewritePath=/api/v1(?<segment>/?.*), $\{segment}
+        - id: comment-service
+          uri: ${COMMENT_SERVICE_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/v1/comments/**, /api/v1/comments
+          filters:
+            - RewritePath=/api/v1(?<segment>/?.*), $\{segment}
+        - id: vote-service
+          uri: ${VOTE_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/api/v1/votes/**, /api/v1/votes
+          filters:
+            - RewritePath=/api/v1(?<segment>/?.*), $\{segment}
+        - id: post-service
+          uri: ${POST_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/posts/**
+          filters:
+            - RewritePath=/api/v1(?<segment>/?.*), $\{segment}
+        - id: post-service-feed
+          uri: ${POST_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/users/*/feed
+          filters:
+            - RewritePath=/api/v1(?<segment>/?.*), $\{segment}
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:4200"
+              - "http://localhost:3000"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+jwt:
+  algorithm: RS256
+  public-key: ${JWT_PUBLIC_KEY:-----BEGIN PUBLIC KEY-----
+    MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvF7mWnSXDh+/M2/SaU7W
+    h0u/NuqxhxDq/7LiJ/hae2w8AIGRvZgUgS79QmD7Cwu43yU9iL+pqeC33iOUcswX
+    rmy4G/nxt+KVgzPybgGiY/1eBaPFQYeoWe8QEHRwSGxB5+ebXZj60s9x530vKzaZ
+    QGVqVVKhjY+E6Hq35PeIQbl+qh2l53ZWVjW505xPWbB/ByyuPC2TY0/uyp0BzgW6
+    ufdg+lrH3/PB4n3t99WCTAirx2Qf7z7LUxlJT5NWeUF3hWyhjOQ4rEPZ2QTh4FKD
+    qS1gwqZbK3Jd5N2ydEr54RbDJblAwn+SAl/Wtvfop72+ki+Xjwkwwq4+1qXDoskK
+    wQIDAQAB
+    -----END PUBLIC KEY-----}
+  secret: ${JWT_SECRET:reddit_clone_jwt_secret_key_very_long_string_at_least_256_bits_for_HS256_algorithm_minimum_requirement}
+
+logging:
+  level:
+    root: INFO
+    com.redditclone: DEBUG

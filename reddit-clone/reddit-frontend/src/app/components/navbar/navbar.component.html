@@ -1,0 +1,136 @@
+<nav class="navbar">
+  <div class="navbar-container">
+    <!-- Brand Logo -->
+    <a routerLink="/" class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="white">
+          <circle cx="12" cy="12" r="10" fill="#FF4500"/>
+          <circle cx="9" cy="11" r="1.5" fill="white"/>
+          <circle cx="15" cy="11" r="1.5" fill="white"/>
+          <path d="M8 15c1.5 1.5 6.5 1.5 8 0" stroke="white" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        </svg>
+      </div>
+      <span class="brand-text">reddit<span class="brand-dot">clone</span></span>
+    </a>
+
+    <!-- Navigation Links -->
+    <div class="nav-links">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" class="nav-item">
+        <span>Feed</span>
+      </a>
+      <a routerLink="/communities" routerLinkActive="active" class="nav-item">
+        <span>Communities</span>
+      </a>
+    </div>
+
+    <!-- Active Search Bar with Live Suggestions Dropdown -->
+    <div class="search-container">
+      <div class="search-bar" [class.focused]="showDropdown && searchQuery.trim()">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" class="search-icon">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input
+          type="text"
+          [(ngModel)]="searchQuery"
+          (input)="onSearchInput()"
+          (focus)="onSearchInput()"
+          (keyup.enter)="onSearchSubmit()"
+          placeholder="Search Reddit Clone (communities, posts)..."
+          class="search-input"
+        />
+        <button *ngIf="searchQuery" type="button" class="clear-btn" (click)="clearSearch()">✕</button>
+      </div>
+
+      <!-- Live Search Suggestions Dropdown -->
+      <div *ngIf="showDropdown && searchQuery.trim()" class="search-dropdown card">
+        <div *ngIf="isLoadingSuggestions" class="dropdown-loading">
+          <span class="spinner-tiny"></span>
+          <span>Searching...</span>
+        </div>
+
+        <!-- Communities Group -->
+        <div *ngIf="suggestedCommunities.length > 0" class="dropdown-group">
+          <div class="dropdown-group-title">COMMUNITIES</div>
+          <div
+            *ngFor="let comm of suggestedCommunities"
+            class="dropdown-item"
+            (click)="selectCommunity(comm.id)"
+          >
+            <div class="item-avatar" [class.private-avatar]="comm.visibility === 'PRIVATE'">
+              {{ comm.name.charAt(2) ? comm.name.charAt(2).toUpperCase() : 'R' }}
+            </div>
+            <div class="item-info">
+              <div class="item-title-row">
+                <span class="item-name">{{ comm.name }}</span>
+                <span *ngIf="comm.visibility === 'PRIVATE'" class="badge-tag tag-private">🔒 Private</span>
+                <span *ngIf="comm.visibility === 'PUBLIC'" class="badge-tag tag-public">🌐 Public</span>
+              </div>
+              <span class="item-meta">{{ comm.memberCount }} members</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Posts Group -->
+        <div *ngIf="suggestedPosts.length > 0" class="dropdown-group">
+          <div class="dropdown-group-title">POSTS</div>
+          <div
+            *ngFor="let post of suggestedPosts"
+            class="dropdown-item"
+            (click)="selectPost(post.id)"
+          >
+            <span class="post-icon">📄</span>
+            <div class="item-info">
+              <span class="item-post-title">{{ post.title }}</span>
+              <span class="item-meta">{{ formatCommunityName(post.communityName, post.communityId) }} • {{ post.commentCount }} comments</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty Suggestions State -->
+        <div
+          *ngIf="!isLoadingSuggestions && suggestedCommunities.length === 0 && suggestedPosts.length === 0"
+          class="dropdown-empty"
+        >
+          No instant matches found.
+        </div>
+
+        <!-- Footer Action -->
+        <div class="dropdown-footer" (click)="onSearchSubmit()">
+          <span>🔍 See all results for <strong>"{{ searchQuery }}"</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auth Actions (Reactive Async Pipe) -->
+    <div class="auth-section">
+      <ng-container *ngIf="currentUser$ | async as user; else loggedOut">
+        <a routerLink="/posts/create" class="btn btn-outline btn-sm create-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          Create Post
+        </a>
+
+        <a routerLink="/communities/create" class="btn btn-outline btn-sm create-btn">
+          + Community
+        </a>
+
+        <div class="user-profile">
+          <div class="user-avatar">{{ user.username.charAt(0).toUpperCase() }}</div>
+          <span class="username">u/{{ user.username }}</span>
+        </div>
+
+        <button (click)="onLogout()" class="btn btn-outline btn-sm logout-btn">
+          Log Out
+        </button>
+      </ng-container>
+
+      <ng-template #loggedOut>
+        <a routerLink="/login" class="btn btn-outline btn-sm">Log In</a>
+        <a routerLink="/register" class="btn btn-primary btn-sm">Sign Up</a>
+      </ng-template>
+    </div>
+  </div>
+</nav>
